@@ -1,0 +1,5 @@
+node_modules/
+shared-state.json
+data/
+.env
+.DS_Store

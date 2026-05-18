@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title></title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --red: #CA2424;
+  --red-dim: #7a1515;
+  --bg: #080606;
+  --font-mono: 'Courier New', Courier, monospace;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+body {
+  background: var(--bg);
+  font-family: var(--font-mono);
+  color: #888;
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 20px;
+}
+
+/* ── LOCK ── */
+#lock-screen {
+  border: 1px solid #1a0a0a;
+  border-radius: 8px;
+  padding: 48px 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: 340px;
+  background: #0a0606;
+}
+#lock-screen h1 {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--red);
+  letter-spacing: 1.5px;
+}
+#error-msg { font-size: 10px; color: var(--red); min-height: 13px; }
+
+/* ── CONTROL: two columns ── */
+#control-screen {
+  display: none;
+  gap: 20px;
+  align-items: flex-start;
+  width: 100%;
+  max-width: 1000px;
+  min-width: 0;
+}
+
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  background: #0a0606;
+  border: 1px solid #1a0a0a;
+  border-radius: 8px;
+  padding: 24px 22px;
+}
+.col-left  { width: 260px; flex-shrink: 0; min-width: 0; }
+.col-right { min-width: 0; }
+.col-right { flex: 1; }
+
+.col h2 {
+  font-family: var(--font-serif);
+  font-size: 14px;
+  color: var(--red);
+  letter-spacing: 1px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #150a0a;
+}
+
+/* inputs */
+label { font-size: 10px; color: #555; letter-spacing: 1px; }
+input[type="password"], input[type="text"] {
+  width: 100%;
+  background: #110909;
+  border: 1px solid #2a1010;
+  border-radius: 4px;
+  color: #ccc;
+  font-size: 12px;
+  padding: 8px 11px;
+  font-family: var(--font-mono);
+  outline: none;
+}
+input:focus { border-color: var(--red-dim); }
+
+/* buttons */
+.btn {
+  width: 100%; font-size: 12px; padding: 10px;
+  border-radius: 4px; cursor: pointer;
+  font-family: var(--font-mono); letter-spacing: 0.5px;
+  transition: background 0.15s, opacity 0.15s;
+  border: 1px solid var(--red-dim);
+}
+.btn-primary { background: var(--red); color: #fff; border-color: var(--red); }
+.btn-primary:hover { background: #e02828; }
+.btn-ghost   { background: #1c0000; color: var(--red); }
+.btn-ghost:hover { background: #2c0000; }
+.btn-stop    { background: #1a0000; color: #664444; border-color: #2a0a0a; }
+.btn-stop:hover { background: #2a0808; color: var(--red); border-color: var(--red-dim); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.divider { width: 100%; border: none; border-top: 1px solid #150a0a; }
+
+/* status */
+#status-indicator {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 11px; color: #666; padding: 10px 14px;
+  border: 1px solid #1a0a0a; border-radius: 4px; justify-content: center;
+}
+#status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #2a0a0a; transition: background 0.4s;
+}
+#status-dot.live {
+  background: var(--red); box-shadow: 0 0 8px var(--red);
+  animation: pulse 1.5s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+#timer-info { font-size: 10px; color: #444; text-align: center; line-height: 1.8; }
+#timer-info span { color: var(--red); }
+
+/* fake user chat */
+#fake-chat-section { display: none; flex-direction: column; gap: 8px; }
+#fake-name-display { font-size: 10px; color: var(--red); }
+#fake-msg-row { display: flex; gap: 6px; }
+#fake-msg-input {
+  flex: 1; background: #1a1010; border: 1px solid #3a2020;
+  border-radius: 4px; color: #ccc; font-size: 12px;
+  padding: 8px 10px; font-family: var(--font-mono); outline: none;
+}
+#fake-msg-input:focus { border-color: var(--red-dim); }
+#fake-send-btn {
+  background: #2a0a0a; border: 1px solid var(--red-dim);
+  color: var(--red); font-size: 12px; padding: 8px 14px;
+  border-radius: 4px; cursor: pointer; font-family: var(--font-mono);
+  transition: background 0.15s;
+}
+#fake-send-btn:hover { background: #3e1010; }
+
+/* ── CHAT MODERATION ── */
+#mute-reason-row { display: flex; gap: 8px; align-items: center; }
+#mute-reason-input {
+  flex: 1; background: #1a1010; border: 1px solid #3a2020;
+  border-radius: 4px; color: #ccc; font-size: 11px;
+  padding: 7px 10px; font-family: var(--font-mono); outline: none;
+}
+#mute-reason-input::placeholder { color: #442222; }
+#mute-reason-input:focus { border-color: var(--red-dim); }
+
+#muted-list {
+  font-size: 9.5px; color: #3a1a1a; line-height: 1.9; min-height: 16px;
+}
+.muted-name { color: #883333; }
+.unmute-link {
+  background: none; border: none; color: #442222;
+  font-size: 9px; cursor: pointer; font-family: var(--font-mono);
+  text-decoration: underline;
+}
+.unmute-link:hover { color: #aaa; }
+
+#chat-viewer {
+  width: 100%;
+  height: 600px;
+  overflow-y: auto;
+  background: #060404;
+  border: 1px solid #150a0a;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+}
+#chat-viewer::-webkit-scrollbar { width: 3px; }
+#chat-viewer::-webkit-scrollbar-thumb { background: #2a0a0a; border-radius: 2px; }
+
+.mod-msg {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 6px 10px;
+  gap: 10px;
+  border-bottom: 1px solid #0e0505;
+  transition: background 0.1s;
+}
+.mod-msg:last-child { border-bottom: none; }
+.mod-msg:hover { background: #0d0505; }
+.mod-msg-left { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.mod-msg-meta { display: flex; gap: 8px; align-items: baseline; }
+.mod-msg-name { font-size: 9.5px; color: #aa5555; white-space: nowrap; }
+.mod-msg-time { font-size: 8.5px; color: #2a1010; white-space: nowrap; }
+.mod-msg-text { font-size: 10.5px; color: #777; word-break: break-word; line-height: 1.4; }
+.mod-msg.is-system .mod-msg-name { color: #333; }
+.mod-msg.is-system .mod-msg-text { color: #333; font-style: italic; }
+.mod-msg.is-mute-notice .mod-msg-text { color: var(--red) !important; font-style: normal; }
+.mod-msg.is-press  .mod-msg-text { color: var(--red); }
+
+.mute-btn {
+  background: none; border: 1px solid #2a0a0a; color: #553333;
+  font-size: 9px; padding: 3px 9px; border-radius: 2px;
+  cursor: pointer; font-family: var(--font-mono);
+  white-space: nowrap; flex-shrink: 0; margin-top: 3px;
+  transition: all 0.15s;
+}
+.mute-btn:hover { border-color: var(--red-dim); color: var(--red); background: #1a0505; }
+.mute-btn.is-muted { border-color: #3a0808; color: #5a2020; }
+.mute-btn.is-muted:hover { color: #aaa; border-color: #555; }
+</style>
+</head>
+<body>
+
+<!-- LOCK -->
+<div id="lock-screen">
+  <h1 style='visibility:hidden;height:0;margin:0'></h1>
+  <label>password</label>
+  <input type="password" id="pw-input" placeholder="••••••••" />
+  <div id="error-msg"></div>
+  <button class="btn btn-primary" id="unlock-btn">Unlock</button>
+</div>
+
+<!-- CONTROL: two columns -->
+<div id="control-screen">
+
+  <!-- LEFT: experiment controls -->
+  <div class="col col-left">
+
+    <h2>Experiment</h2>
+    <div id="status-indicator">
+      <div id="status-dot"></div>
+      <span id="status-text">not started</span>
+    </div>
+    <div id="timer-info"></div>
+    <button class="btn btn-primary" id="start-btn">▶ Start Experiment</button>
+    <button class="btn btn-stop"    id="stop-btn">■ Stop / Reset</button>
+
+    <hr class="divider" />
+
+    <h2>Fake User</h2>
+
+    <button class="btn btn-ghost" id="admin-press-btn">⬤ Press as Unknown</button>
+
+    <hr class="divider" />
+
+    <label style="margin-bottom:4px;display:block">named user</label>
+    <input type="text" id="fake-join-name" placeholder="name" maxlength="20" />
+    <div style="display:flex;gap:6px">
+      <button class="btn btn-ghost" id="fake-press-as-btn" style="flex:1">⬤ Press as Name</button>
+      <button class="btn btn-ghost" id="fake-join-btn" style="flex:1">↳ Enter Chat</button>
+    </div>
+
+    <div id="fake-chat-section" style="display:none">
+      <label>chatting as <span id="fake-name-display"></span></label>
+      <div id="fake-msg-row">
+        <input type="text" id="fake-msg-input" placeholder="type a message…" maxlength="120" />
+        <button id="fake-send-btn">Send</button>
+      </div>
+    </div>
+
+    <hr class="divider" />
+
+    <h2>Settings</h2>
+    <label>chat cooldown (seconds)</label>
+    <div style="display:flex;gap:6px;align-items:center">
+      <input type="number" id="cooldown-input" min="0" max="300" placeholder="8" style="width:80px;flex-shrink:0" />
+      <button class="btn btn-ghost" id="save-cooldown-btn" style="flex:1">Set</button>
+    </div>
+    <div id="cooldown-status" style="font-size:9px;color:#555;letter-spacing:0.5px"></div>
+    <hr class="divider" />
+    <label>contract address (CA)</label>
+    <input type="text" id="ca-input" placeholder="e.g. 0x1234…abcd" maxlength="100" />
+    <button class="btn btn-ghost" id="save-ca-btn">Save CA</button>
+    <hr class="divider" />
+    <label>change password</label>
+    <input type="text" id="new-pw" placeholder="new password" />
+    <button class="btn btn-ghost" id="save-pw-btn">Save Password</button>
+
+  </div>
+
+  <!-- RIGHT: chat + moderation -->
+  <div class="col col-right">
+
+    <h2>Chat Moderation</h2>
+
+    <div id="mute-reason-row">
+      <input type="text" id="mute-reason-input" placeholder="mute reason  (e.g. fud, spam)" maxlength="40" />
+    </div>
+
+    <div id="muted-list">no muted users</div>
+
+    <div id="chat-viewer"></div>
+
+  </div>
+
+</div>
+
+<script>
+// ── KEYS ────────────────────────────────────────────────
+const SK_STARTED = 'btn_started';
+const SK_RESET   = 'btn_last_reset';
+// SK_PW removed — password stored as hash only
+const SK_CHAT    = 'btn_chat_log';
+const SK_PRESSER = 'btn_last_presser';
+const SK_MUTED   = 'btn_muted_users';
+const SK_CA      = 'btn_ca_address';
+const RESET_SECS = 5 * 60;
+const DEFAULT_PW_HASH = '0359b2175dc9a90bb0768e41e6aa23ca615e589bbf3bd0bba75dd383db793fbc';
+const SHARED_KEYS = [
+  SK_STARTED,
+  SK_RESET,
+  SK_CHAT,
+  SK_PRESSER,
+  SK_MUTED,
+  SK_CA,
+  'btn_start_ts',
+  'btn_chat_cooldown'
+];
+const API_STATE = `${location.origin}/api/state`;
+const API_MESSAGE = `${location.origin}/api/message`;
+const API_ADMIN_LOGIN = `${location.origin}/api/admin-login`;
+const API_ADMIN_PASSWORD = `${location.origin}/api/admin-password`;
+
+async function syncSharedState() {
+  if (location.protocol === 'file:') return false;
+  try {
+    const res = await fetch(API_STATE, { cache: 'no-store' });
+    if (!res.ok) return false;
+    const state = await res.json();
+    SHARED_KEYS.forEach(key => {
+      if (Object.prototype.hasOwnProperty.call(state, key)) {
+        if (state[key] === '' || state[key] === null || state[key] === undefined) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, String(state[key]));
+        }
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function pushSharedState(patch) {
+  if (location.protocol === 'file:') return;
+  fetch(API_STATE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(patch)
+  }).catch(() => {});
+}
+
+async function pushSharedMessage(msg) {
+  localStorage.setItem(SK_CHAT, JSON.stringify(loadChat().concat(msg).slice(-80)));
+  if (location.protocol === 'file:') {
+    return;
+  }
+  try {
+    const res = await fetch(API_MESSAGE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(msg)
+    });
+    if (res.ok) await syncSharedState();
+  } catch {
+    pushSharedState({ [SK_CHAT]: localStorage.getItem(SK_CHAT) || '[]' });
+  }
+}
+
+// ── HELPERS ─────────────────────────────────────────────
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function getStoredHash() { return localStorage.getItem('btn_admin_pw_hash') || DEFAULT_PW_HASH; }
+const isStarted   = () => localStorage.getItem(SK_STARTED) === 'true';
+const fmt = s => Math.floor(s/60) + ':' + String(s%60).padStart(2,'0');
+
+function nowStr() {
+  const d = new Date();
+  let h = d.getHours(), m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return h + ':' + String(m).padStart(2,'0') + ' ' + ap;
+}
+
+function loadChat() { try { return JSON.parse(localStorage.getItem(SK_CHAT)||'[]'); } catch { return []; } }
+function saveChat(msgs) {
+  const saved = JSON.stringify(msgs.slice(-80));
+  localStorage.setItem(SK_CHAT, saved);
+  pushSharedState({ [SK_CHAT]: saved });
+}
+function pushMsg(name, text, isPress) {
+  const msg = { name, text, isPress, time: nowStr(), id: Date.now()+Math.random() };
+  pushSharedMessage(msg);
+}
+
+function getMuted() { try { return JSON.parse(localStorage.getItem(SK_MUTED)||'{}'); } catch { return {}; } }
+function saveMuted(obj) {
+  const saved = JSON.stringify(obj);
+  localStorage.setItem(SK_MUTED, saved);
+  pushSharedState({ [SK_MUTED]: saved });
+}
+function isMuted(name) {
+  const m = getMuted();
+  if (!m[name]) return false;
+  if (Date.now() > m[name].until) { delete m[name]; saveMuted(m); return false; }
+  return true;
+}
+
+// ── DOM ─────────────────────────────────────────────────
+const lockScreen  = document.getElementById('lock-screen');
+const ctrlScreen  = document.getElementById('control-screen');
+const pwInput     = document.getElementById('pw-input');
+const unlockBtn   = document.getElementById('unlock-btn');
+const errorMsg    = document.getElementById('error-msg');
+const startBtn    = document.getElementById('start-btn');
+const stopBtn     = document.getElementById('stop-btn');
+const statusDot   = document.getElementById('status-dot');
+const statusText  = document.getElementById('status-text');
+const timerInfo   = document.getElementById('timer-info');
+const newPwInput  = document.getElementById('new-pw');
+const savePwBtn   = document.getElementById('save-pw-btn');
+const chatViewer  = document.getElementById('chat-viewer');
+const muteReason  = document.getElementById('mute-reason-input');
+const mutedListEl = document.getElementById('muted-list');
+const adminPressBtn   = document.getElementById('admin-press-btn');
+const fakeChatSection = document.getElementById('fake-chat-section');
+const fakeNameDisplay = document.getElementById('fake-name-display');
+const fakeMsgInput    = document.getElementById('fake-msg-input');
+
+// ── LOCK ────────────────────────────────────────────────
+async function unlock() {
+  try {
+    const res = await fetch(API_ADMIN_LOGIN, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ password: pwInput.value })
+    });
+    if (!res.ok) throw new Error('incorrect password');
+    lockScreen.style.display = 'none';
+    ctrlScreen.style.display = 'flex';
+    await syncSharedState();
+    updateStatus(); renderAll(); loadCA(); loadCooldown();
+  } catch {
+    errorMsg.textContent = 'incorrect password';
+    pwInput.value = ''; pwInput.focus();
+  }
+}
+unlockBtn.addEventListener('click', unlock);
+pwInput.addEventListener('keydown', e => { if (e.key==='Enter') unlock(); });
+
+// ── STATUS ───────────────────────────────────────────────
+function updateStatus() {
+  if (isStarted()) {
+    statusDot.className = 'live';
+    statusText.textContent = 'experiment live';
+    startBtn.disabled = true;
+    const remaining = Math.max(0, RESET_SECS - Math.floor((Date.now() - parseInt(localStorage.getItem(SK_RESET)||'0',10)) / 1000));
+    timerInfo.innerHTML = `timer: <span>${fmt(remaining)}</span> remaining`;
+  } else {
+    statusDot.className = '';
+    statusText.textContent = 'not started';
+    startBtn.disabled = false;
+    timerInfo.innerHTML = '';
+  }
+}
+
+startBtn.addEventListener('click', () => {
+  const now = Date.now();
+  localStorage.setItem(SK_STARTED, 'true');
+  localStorage.setItem(SK_RESET, now);
+  if (!localStorage.getItem('btn_start_ts')) localStorage.setItem('btn_start_ts', now);
+  pushSharedState({
+    [SK_STARTED]: 'true',
+    [SK_RESET]: String(now),
+    btn_start_ts: localStorage.getItem('btn_start_ts')
+  });
+  updateStatus();
+});
+stopBtn.addEventListener('click', () => {
+  if (!confirm('Stop the experiment, reset the timer, and clear the chat?')) return;
+  localStorage.setItem(SK_STARTED, 'false');
+  localStorage.removeItem(SK_RESET);
+  localStorage.removeItem(SK_CHAT);
+  localStorage.removeItem(SK_PRESSER);
+  localStorage.removeItem('btn_start_ts');
+  pushSharedState({
+    [SK_STARTED]: 'false',
+    [SK_RESET]: '',
+    [SK_CHAT]: '[]',
+    [SK_PRESSER]: '',
+    btn_start_ts: ''
+  });
+  updateStatus();
+  renderAll();
+});
+const caInput   = document.getElementById('ca-input');
+const saveCaBtn = document.getElementById('save-ca-btn');
+
+function loadCA() {
+  const v = localStorage.getItem(SK_CA) || '';
+  caInput.value = v;
+}
+
+saveCaBtn.addEventListener('click', () => {
+  const v = caInput.value.trim();
+  localStorage.setItem(SK_CA, v);
+  pushSharedState({ [SK_CA]: v });
+  saveCaBtn.textContent = 'Saved ✓';
+  setTimeout(() => saveCaBtn.textContent = 'Save CA', 1500);
+});
+
+const cooldownInput  = document.getElementById('cooldown-input');
+const saveCooldownBtn = document.getElementById('save-cooldown-btn');
+const cooldownStatus  = document.getElementById('cooldown-status');
+
+function loadCooldown() {
+  const v = parseInt(localStorage.getItem('btn_chat_cooldown') || '8000', 10);
+  cooldownInput.value = Math.round(v / 1000);
+  cooldownStatus.textContent = `current: ${Math.round(v / 1000)}s`;
+}
+
+saveCooldownBtn.addEventListener('click', () => {
+  const secs = parseInt(cooldownInput.value, 10);
+  if (isNaN(secs) || secs < 0 || secs > 300) { cooldownStatus.textContent = 'enter 0–300'; return; }
+  localStorage.setItem('btn_chat_cooldown', secs * 1000);
+  pushSharedState({ btn_chat_cooldown: String(secs * 1000) });
+  cooldownStatus.textContent = `set to ${secs}s`;
+  setTimeout(() => cooldownStatus.textContent = `current: ${secs}s`, 1200);
+});
+
+savePwBtn.addEventListener('click', async () => {
+  const v = newPwInput.value.trim();
+  if (!v || v.length < 4) { alert('At least 4 characters'); return; }
+  const res = await fetch(API_ADMIN_PASSWORD, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ password: v })
+  });
+  if (!res.ok) { alert('Could not save password. Log in again and retry.'); return; }
+  localStorage.removeItem('btn_admin_pw_hash');
+  localStorage.removeItem('btn_admin_pw');
+  newPwInput.value = ''; alert('Password saved.');
+});
+
+// ── FAKE USER ────────────────────────────────────────────
+const fakeUserNames = new Set();   // tracks all fake names ever entered
+const fakeUserPressed = new Set(); // tracks fake names that have pressed
+
+let currentFakeName = null;
+
+const fakeJoinNameInput = document.getElementById('fake-join-name');
+const fakeJoinBtn       = document.getElementById('fake-join-btn');
+
+adminPressBtn.addEventListener('click', () => {
+  if (!isStarted()) { alert('Start the experiment first.'); return; }
+  const now = Date.now();
+  localStorage.setItem(SK_RESET, now);
+  localStorage.setItem(SK_PRESSER, 'unknown');
+  pushSharedState({ [SK_RESET]: String(now), [SK_PRESSER]: 'unknown' });
+  pushMsg('Unknown', 'pressed the button.', true);
+  updateStatus(); renderAll();
+  if (!currentFakeName) fakePressAsBtn.textContent = '⬤ Press as Name';
+});
+
+const fakePressAsBtn = document.getElementById('fake-press-as-btn');
+fakePressAsBtn.addEventListener('click', () => {
+  if (!isStarted()) { alert('Start the experiment first.'); return; }
+  const name = currentFakeName || fakeJoinNameInput.value.trim();
+  if (!name) { fakeJoinNameInput.focus(); return; }
+  if (fakeUserPressed.has(name)) {
+    alert(`${name} has already pressed the button once.`);
+    return;
+  }
+  fakeUserPressed.add(name);
+  const now = Date.now();
+  localStorage.setItem(SK_RESET, now);
+  localStorage.setItem(SK_PRESSER, name);
+  pushSharedState({ [SK_RESET]: String(now), [SK_PRESSER]: name });
+  pushMsg(name, 'pressed the button.', true);
+  fakePressAsBtn.textContent = '⬤ already pressed';
+  fakePressAsBtn.disabled = true;
+  updateStatus(); renderAll();
+});
+
+fakeJoinBtn.addEventListener('click', () => {
+  const name = fakeJoinNameInput.value.trim();
+  if (!name) { fakeJoinNameInput.focus(); return; }
+  currentFakeName = name;
+  pushMsg('system', `${name} has joined the experiment.`, false);
+  renderAll();
+  fakeJoinNameInput.value = '';
+  fakeNameDisplay.textContent = name;
+  fakeUserNames.add(name);
+  const alreadyPressed = fakeUserPressed.has(name);
+  fakePressAsBtn.textContent = alreadyPressed ? `⬤ ${name} already pressed` : `⬤ Press as ${name}`;
+  fakePressAsBtn.disabled = alreadyPressed;
+  fakeChatSection.style.display = 'flex';
+  fakeMsgInput.focus();
+});
+
+let lastFakeChatTime = 0;
+const FAKE_CHAT_COOLDOWN = 8000;
+
+function sendFakeMsg() {
+  const v = fakeMsgInput.value.trim();
+  if (!v || !currentFakeName) return;
+  const now = Date.now();
+  if (now - lastFakeChatTime < FAKE_CHAT_COOLDOWN) return;
+  lastFakeChatTime = now;
+  pushMsg(currentFakeName, v, false);
+  fakeMsgInput.value = ''; fakeMsgInput.focus(); renderAll();
+}
+
+const fakeSendBtn = document.getElementById('fake-send-btn');
+fakeSendBtn.addEventListener('click', sendFakeMsg);
+fakeMsgInput.addEventListener('keydown', e => { if (e.key==='Enter') sendFakeMsg(); });
+
+// ── MODERATION ───────────────────────────────────────────
+function muteUser(name) {
+  const reason = muteReason.value.trim() || 'breaking rules';
+  const muted = getMuted();
+  muted[name] = { reason, until: Date.now() + 60*60*1000 };
+  saveMuted(muted);
+  pushMsg('system', `${name} muted for ${reason} (1 hour)`, false);
+  renderAll();
+}
+
+function unmuteUser(name) {
+  const m = getMuted(); delete m[name]; saveMuted(m); renderAll();
+}
+
+function renderMutedList() {
+  // Auto-clean expired mutes
+  const all = getMuted();
+  let changed = false;
+  Object.keys(all).forEach(n => { if (Date.now() > all[n].until) { delete all[n]; changed = true; } });
+  if (changed) saveMuted(all);
+
+  const active = Object.keys(getMuted()).filter(n => isMuted(n));
+  if (!active.length) { mutedListEl.textContent = 'no muted users'; return; }
+  mutedListEl.innerHTML = 'muted: ' + active.map(n => {
+    const remaining = Math.max(0, Math.ceil((getMuted()[n].until - Date.now()) / 60000));
+    return `<span class="muted-name">${n}</span> (${remaining}m) <button class="unmute-link" onclick="unmuteUser('${n}')">[unmute]</button>`;
+  }).join('  ·  ');
+}
+
+function renderChatViewer() {
+  const msgs = loadChat();
+  const atBottom = chatViewer.scrollHeight - chatViewer.scrollTop - chatViewer.clientHeight < 60;
+  chatViewer.innerHTML = '';
+  msgs.forEach(m => {
+    const isSystem = m.name === 'system';
+    const isFake = fakeUserNames.has(m.name) || m.name === 'Unknown';
+    const muted = !isSystem && !isFake && isMuted(m.name);
+    const div = document.createElement('div');
+    const isMuteNotice = isSystem && m.text && m.text.includes('muted for');
+    div.className = 'mod-msg' + (isSystem?' is-system':'') + (m.isPress?' is-press':'') + (isMuteNotice?' is-mute-notice':'');
+    div.innerHTML = `
+      <div class="mod-msg-left">
+        <div class="mod-msg-meta">
+          <span class="mod-msg-name">${m.name}</span>
+          <span class="mod-msg-time">${m.time||''}</span>
+        </div>
+        <span class="mod-msg-text">${m.text}</span>
+      </div>
+      ${(!isSystem && !isFake) ? `<button class="mute-btn ${muted?'is-muted':''}" onclick="${muted?`unmuteUser('${m.name}')`:`muteUser('${m.name}')`}">${muted?'unmute':'mute'}</button>` : ''}
+    `;
+    chatViewer.appendChild(div);
+  });
+  if (atBottom) chatViewer.scrollTop = chatViewer.scrollHeight;
+}
+
+function renderAll() { renderChatViewer(); renderMutedList(); }
+
+// ── POLL ────────────────────────────────────────────────
+setInterval(async () => {
+  await syncSharedState();
+  if (ctrlScreen.style.display !== 'none') { updateStatus(); renderAll(); loadCA(); loadCooldown(); }
+}, 2000);
+</script>
+</body>
+</html>

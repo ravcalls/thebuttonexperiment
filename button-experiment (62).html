@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Button Experiment</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --red: #CA2424;
+  --red-glow: #CA242455;
+  --red-dim: #7a1515;
+  --red-dark: #1a0505;
+  --red-mid: #3a0a0a;
+  --bg: #080606;
+  --surface: #0d0808;
+  --border: #1a0f0f;
+  --text: #bbb;
+  --text-dim: #777;
+  --text-bright: #eee;
+  --font-mono: 'Courier New', Courier, monospace;
+  --font-serif: Georgia, 'Times New Roman', serif;
+}
+
+body {
+  background: var(--bg);
+  font-family: var(--font-mono);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+}
+
+#app {
+  display: flex;
+  width: 100vw;
+  height: 100vh;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* ── SIDEBAR ── */
+#sidebar {
+  flex: 1;
+  min-width: 220px;
+  max-width: 340px;
+  background: #000000;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+}
+
+#chat-log {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 8px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scroll-behavior: smooth;
+}
+#chat-log::-webkit-scrollbar { width: 3px; }
+#chat-log::-webkit-scrollbar-thumb { background: #220a0a; border-radius: 2px; }
+
+.msg {
+  font-size: 10.5px;
+  line-height: 1.45;
+  padding: 3px 5px;
+  border-radius: 2px;
+}
+.msg .row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+  margin-bottom: 1px;
+}
+.msg .name  { color: #888; font-size: 9.5px; }
+.msg .time  { color: #555; font-size: 8.5px; white-space: nowrap; }
+.msg .text  { color: #999; word-break: break-word; }
+
+.msg.press-msg {
+  background: #200505;
+  border: 1px solid #7a1a1a;
+  border-radius: 999px;
+  margin: 8px 4px;
+  padding: 10px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 12px #CA242422;
+}
+.msg.press-msg .row-top { display: none; }
+.msg.press-msg .text {
+  color: var(--red);
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+.msg.press-msg .press-time { display: none; }
+
+.msg.mute-notice .text { color: var(--red) !important; }
+.msg.self .name { color: #aa7777; }
+.msg.self .text { color: #cc9999; }
+
+/* input area */
+#input-area {
+  border-top: 1px solid #3a2020;
+  padding: 10px;
+  display: flex;
+  gap: 6px;
+  background: #000000;
+  width: 100%;
+}
+#name-input {
+  flex: 1;
+  background: #1a1010;
+  border: 1px solid #3a2020;
+  border-radius: 4px;
+  color: #ccc;
+  font-size: 13px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  outline: none;
+}
+#name-input::placeholder { color: #664444; }
+#name-input:focus { border-color: var(--red-dim); }
+#msg-input {
+  flex: 1;
+  background: #1a1010;
+  border: 1px solid #3a2020;
+  border-radius: 4px;
+  color: #ccc;
+  font-size: 13px;
+  padding: 9px 12px;
+  font-family: var(--font-mono);
+  outline: none;
+}
+#msg-input::placeholder { color: #664444; }
+#msg-input:focus { border-color: var(--red-dim); }
+#msg-input:disabled { opacity: 0.4; cursor: not-allowed; }
+#name-error { font-size: 9px; color: var(--red); padding: 3px 7px 5px; display: none; }
+#action-btn {
+  background: #2a0a0a;
+  border: 1px solid var(--red-dim);
+  color: var(--red);
+  font-size: 13px;
+  padding: 9px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  transition: background 0.15s;
+}
+#action-btn:hover { background: #3e1010; }
+#action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ── MAIN ── */
+#main {
+  flex: 4.2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  background: #000000;
+}
+
+/* Waiting overlay */
+#waiting-overlay {
+  position: absolute;
+  inset: 0;
+  background: #000000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  z-index: 10;
+}
+#waiting-overlay h2 {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  color: var(--red);
+  letter-spacing: 1.5px;
+}
+#waiting-overlay p { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; }
+#waiting-dots span { display: inline-block; animation: blink 1.4s infinite; color: var(--red); font-size: 24px; }
+#waiting-dots span:nth-child(2) { animation-delay: 0.2s; }
+#waiting-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%,80%,100%{opacity:0} 40%{opacity:1} }
+
+/* Expired overlay */
+#expired-overlay {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 20;
+}
+#expired-overlay h2 {
+  font-family: var(--font-serif);
+  font-size: 28px;
+  color: #330000;
+  letter-spacing: 2px;
+  text-align: center;
+}
+
+/* X link */
+#x-link {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  color: var(--red);
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+#x-link:hover { opacity: 1; }
+#x-link svg { width: 24px; height: 24px; fill: var(--red); }
+
+#title {
+  position: absolute;
+  top: 26px;
+  font-size: 34px;
+  color: var(--red);
+  font-family: var(--font-serif);
+  font-weight: bold;
+  letter-spacing: 3px;
+  text-shadow: 0 0 40px #CA242444;
+}
+
+#participant-count {
+  position: absolute;
+  top: 74px;
+  font-size: 11px;
+  color: var(--red);
+  letter-spacing: 1px;
+  font-family: var(--font-serif);
+  transition: color 0.2s;
+  user-select: none;
+}
+
+#timer-label {
+  font-size: 13px;
+  color: var(--text-bright);
+  letter-spacing: 1px;
+  margin-bottom: 4px;
+}
+
+#timer {
+  font-size: 96px;
+  font-weight: bold;
+  color: var(--red);
+  font-family: var(--font-mono);
+  letter-spacing: 6px;
+  line-height: 1;
+  margin-bottom: 32px;
+  transition: color 0.5s;
+  text-shadow: 0 0 30px #CA242466;
+}
+#timer.blink { animation: timerBlink 0.6s ease-in-out infinite; }
+@keyframes timerBlink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+#btn-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#the-button {
+  width: 200px;
+  height: 200px;
+  border-radius: 50%;
+  background: var(--red);
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 0 40px #CA242488, 0 0 80px #CA242433;
+  transition: box-shadow 0.2s ease, transform 0.08s ease, background 0.5s;
+  outline: none;
+}
+#the-button:hover:not(:disabled) { box-shadow: 0 0 70px #CA2424cc, 0 0 120px #CA242466; }
+#the-button:active:not(:disabled) { transform: scale(0.95); box-shadow: 0 0 40px #CA242488; }
+#the-button:disabled { cursor: not-allowed; opacity: 0.6; }
+
+#cooldown-msg {
+  position: absolute;
+  bottom: -28px;
+  font-size: 10px;
+  color: #552200;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  text-align: center;
+}
+
+#last-presser {
+  position: absolute;
+  bottom: 80px;
+  font-size: 11px;
+  color: #888;
+  letter-spacing: 0.5px;
+}
+
+#alive-counter {
+  position: absolute;
+  bottom: 58px;
+  font-size: 11px;
+  color: #888;
+  letter-spacing: 0.5px;
+  text-align: center;
+}
+#alive-counter span { color: var(--red); }
+
+#btn-status {
+  position: absolute;
+  top: calc(100% + 28px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: #888;
+  letter-spacing: 0.5px;
+  text-align: center;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+#btn-status span { color: var(--red); }
+
+#footer-note {
+  position: absolute;
+  bottom: 18px;
+  font-size: 11px;
+  color: #888;
+  letter-spacing: 0.5px;
+}
+
+@keyframes pressFlash {
+  0%   { box-shadow: 0 0 160px #CA2424ff, 0 0 220px #CA242299; }
+  100% { box-shadow: 0 0 40px #CA242488, 0 0 80px #CA242433; }
+}
+#the-button.flash { animation: pressFlash 0.5s ease-out; }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div id="sidebar">
+    <div id="chat-log"></div>
+    <div id="name-error"></div>
+    <div id="input-area">
+      <input id="name-input" type="text" placeholder="enter your name" maxlength="20" autocomplete="off" style="display:none;flex:1" />
+      <input id="msg-input" type="text" placeholder="say something…" maxlength="120" />
+      <button id="action-btn">Send</button>
+    </div>
+  </div>
+
+  <div id="main">
+    <div id="expired-overlay"><h2>We failed to keep it alive.</h2></div>
+
+    <div id="waiting-overlay">
+      <h2>The Button Experiment</h2>
+      <p>the experiment has not started yet</p>
+      <div id="waiting-dots"><span>·</span><span>·</span><span>·</span></div>
+    </div>
+
+    <div id="title">The Button Experiment</div>
+
+    <a id="x-link" href="https://x.com/ButtonOnSol_X?s=20" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.737-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77z"/></svg>
+    </a>
+
+    <div id="participant-count">CA: —</div>
+
+    <div id="timer-label">Time Left</div>
+    <div id="timer">5:00</div>
+
+    <div id="btn-wrap">
+      <button id="the-button" title="Press the button!"></button>
+      <div id="cooldown-msg"></div>
+      <div id="btn-status"></div>
+    </div>
+
+    <div id="last-presser"></div>
+    <div id="alive-counter"></div>
+    <div id="footer-note">pressing the button resets the timer · 24h cooldown per user</div>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────
+const RESET_SECONDS = 5 * 60;
+const COOLDOWN_MS   = 24 * 60 * 60 * 1000;
+const POLL_MS       = 3000;
+
+const STORAGE_KEY_RESET    = 'btn_last_reset';
+const STORAGE_KEY_CHAT     = 'btn_chat_log';
+const STORAGE_KEY_PRESSER  = 'btn_last_presser';
+const STORAGE_KEY_STARTED  = 'btn_started';
+const STORAGE_KEY_START_TS = 'btn_start_ts';
+const SHARED_KEYS = [
+  STORAGE_KEY_RESET,
+  STORAGE_KEY_CHAT,
+  STORAGE_KEY_PRESSER,
+  STORAGE_KEY_STARTED,
+  STORAGE_KEY_START_TS,
+  'btn_muted_users',
+  'btn_ca_address',
+  'btn_chat_cooldown'
+];
+const API_STATE = `${location.origin}/api/state`;
+const API_MESSAGE = `${location.origin}/api/message`;
+const API_PRESS = `${location.origin}/api/press`;
+
+async function syncSharedState() {
+  if (location.protocol === 'file:') return false;
+  try {
+    const res = await fetch(API_STATE, { cache: 'no-store' });
+    if (!res.ok) return false;
+    const state = await res.json();
+    SHARED_KEYS.forEach(key => {
+      if (Object.prototype.hasOwnProperty.call(state, key)) {
+        if (state[key] === '' || state[key] === null || state[key] === undefined) {
+          localStorage.removeItem(key);
+        } else {
+          localStorage.setItem(key, String(state[key]));
+        }
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function pushSharedState(patch) {
+  if (location.protocol === 'file:') return;
+  fetch(API_STATE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch)
+  }).catch(() => {});
+}
+
+async function pushSharedMessage(msg) {
+  if (location.protocol === 'file:') {
+    saveChat(chatMessages);
+    return;
+  }
+  try {
+    const res = await fetch(API_MESSAGE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(msg)
+    });
+    if (res.ok) await syncSharedState();
+  } catch {
+    saveChat(chatMessages);
+  }
+}
+
+// ── DEVICE FINGERPRINT + IDB COOLDOWN ───────────────────
+// Tied to canvas/hardware fingerprint, stored in IndexedDB under an obfuscated
+// key. Survives: name changes, localStorage.clear(), page reload.
+// Does NOT survive: different browser, incognito (no shared storage), new device.
+async function _buildFp() {
+  const gl = (() => { try { return document.createElement('canvas').getContext('webgl'); } catch(e){ return null; } })();
+  const glStr = gl ? ((gl.getParameter(gl.RENDERER)||'')+(gl.getParameter(gl.VENDOR)||'')) : '';
+  const cv = document.createElement('canvas'); cv.width=200; cv.height=40;
+  const cx = cv.getContext('2d');
+  cx.textBaseline='top'; cx.font='14px Arial';
+  cx.fillStyle='#f60'; cx.fillRect(0,0,200,40);
+  cx.fillStyle='#069'; cx.fillText('fp-test', 2, 2);
+  cx.fillStyle='rgba(102,204,0,0.7)'; cx.fillText('fp-test', 4, 4);
+  const raw = [
+    navigator.userAgent, navigator.language,
+    navigator.hardwareConcurrency||0, navigator.deviceMemory||0,
+    screen.width, screen.height, screen.colorDepth,
+    new Date().getTimezoneOffset(), navigator.platform||'', glStr, cv.toDataURL()
+  ].join('||');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,32);
+}
+const _IDB='_x9kv', _ST='_s';
+function _idbOpen(){ return new Promise((res,rej)=>{ const r=indexedDB.open(_IDB,1); r.onupgradeneeded=e=>e.target.result.createObjectStore(_ST); r.onsuccess=e=>res(e.target.result); r.onerror=rej; }); }
+function _idbGet(k){ return _idbOpen().then(db=>new Promise((res,rej)=>{ const req=db.transaction(_ST,'readonly').objectStore(_ST).get(k); req.onsuccess=()=>res(req.result??null); req.onerror=rej; })); }
+function _idbSet(k,v){ return _idbOpen().then(db=>new Promise((res,rej)=>{ const tx=db.transaction(_ST,'readwrite'); tx.objectStore(_ST).put(v,k); tx.oncomplete=res; tx.onerror=rej; })); }
+let _fp=null;
+async function _getFp(){ if(!_fp) _fp=await _buildFp(); return _fp; }
+async function isCooldownActive(){ const exp=await _idbGet('cd_'+(await _getFp())); return exp!==null && Date.now()<exp; }
+async function getCooldownRemaining(){ const exp=await _idbGet('cd_'+(await _getFp())); return exp!==null ? Math.max(0,exp-Date.now()) : 0; }
+async function setCooldownActive(){ await _idbSet('cd_'+(await _getFp()), Date.now()+COOLDOWN_MS); }
+
+// ── STATE ────────────────────────────────────────────────
+let userName = '';
+let chatMessages = [];
+let lastChatTime = 0;
+
+// ── DOM ──────────────────────────────────────────────────
+const timerEl        = document.getElementById('timer');
+const chatLog        = document.getElementById('chat-log');
+const msgInput       = document.getElementById('msg-input');
+const nameInput      = document.getElementById('name-input');
+const actionBtn      = document.getElementById('action-btn');
+const nameError      = document.getElementById('name-error');
+const theButton      = document.getElementById('the-button');
+const cooldownMsg    = document.getElementById('cooldown-msg');
+const lastPresserEl  = document.getElementById('last-presser');
+const aliveCounterEl = document.getElementById('alive-counter');
+const participantEl  = document.getElementById('participant-count');
+const btnStatus      = document.getElementById('btn-status');
+const waitingOverlay = document.getElementById('waiting-overlay');
+const expiredOverlay = document.getElementById('expired-overlay');
+const sidebar        = document.getElementById('sidebar');
+
+// ── HELPERS ──────────────────────────────────────────────
+function fmt(s) { return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function nowStr() {
+  const d = new Date();
+  let h = d.getHours(), m = d.getMinutes();
+  const ap = h >= 12 ? 'PM' : 'AM';
+  h = h % 12 || 12;
+  return h + ':' + String(m).padStart(2,'0') + ' ' + ap;
+}
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ── TIMER ────────────────────────────────────────────────
+function getLastReset() {
+  const v = localStorage.getItem(STORAGE_KEY_RESET);
+  return v ? parseInt(v,10) : Date.now() - RESET_SECONDS * 1000;
+}
+function setLastReset(ts) {
+  localStorage.setItem(STORAGE_KEY_RESET, ts);
+}
+function computeSecondsLeft() {
+  return Math.max(0, RESET_SECONDS - Math.floor((Date.now() - getLastReset()) / 1000));
+}
+
+// ── COOLDOWN FORMAT ──────────────────────────────────────
+function fmtCooldown(ms) {
+  const s = Math.ceil(ms/1000);
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  if (h > 0) return `${h}h ${m}m ${sec}s`;
+  if (m > 0) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+
+// ── MUTE ─────────────────────────────────────────────────
+function getMuted() { try { return JSON.parse(localStorage.getItem('btn_muted_users')||'{}'); } catch { return {}; } }
+function checkMuted() {
+  if (!userName) return false;
+  const m = getMuted(), e = m[userName];
+  if (!e) return false;
+  if (Date.now() > e.until) { delete m[userName]; localStorage.setItem('btn_muted_users', JSON.stringify(m)); return false; }
+  return e.reason;
+}
+
+// ── CHAT ─────────────────────────────────────────────────
+function loadChat() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_CHAT)||'[]'); } catch { return []; } }
+function saveChat(msgs) {
+  const saved = JSON.stringify(msgs.slice(-80));
+  localStorage.setItem(STORAGE_KEY_CHAT, saved);
+}
+
+function renderChat(msgs) {
+  const atBottom = chatLog.scrollHeight - chatLog.scrollTop - chatLog.clientHeight < 60;
+  chatLog.innerHTML = '';
+  msgs.forEach(m => {
+    const div = document.createElement('div');
+    const isSelf = m.name === userName;
+    const isMuteNotice = m.name === 'system' && m.text && m.text.includes('muted for');
+    div.className = 'msg' + (m.isPress ? ' press-msg' : '') + (isSelf ? ' self' : '') + (isMuteNotice ? ' mute-notice' : '');
+    if (m.isPress) {
+      div.innerHTML = `<span class="text">${esc(m.name)} pressed the button.</span>`;
+    } else {
+      div.innerHTML =
+        `<div class="row-top"><span class="name">${esc(m.name)}</span><span class="time">${m.time}</span></div>` +
+        `<span class="text">${esc(m.text)}</span>`;
+    }
+    chatLog.appendChild(div);
+  });
+  if (atBottom || msgs.length <= 5) chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+function addLocalMsg(name, text, isPress) {
+  chatMessages = loadChat();
+  const msg = { name, text, isPress, time: nowStr(), id: Date.now() + Math.random() };
+  chatMessages.push(msg);
+  renderChat(chatMessages);
+  pushSharedMessage(msg);
+}
+
+// ── SEND CHAT ─────────────────────────────────────────────
+function sendChatMessage(text) {
+  const reason = checkMuted();
+  if (reason) {
+    const div = document.createElement('div');
+    div.className = 'msg mute-notice';
+    div.innerHTML = `<span class="text">you are muted for ${reason} (1 hour)</span>`;
+    div.style.transition = 'opacity 0.5s';
+    chatLog.appendChild(div);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    setTimeout(() => { div.style.opacity='0'; setTimeout(() => div.remove(), 500); }, 3000);
+    return;
+  }
+  addLocalMsg(userName, text, false);
+}
+
+// ── NAME MODE ─────────────────────────────────────────────
+function setNameMode() {
+  nameInput.style.display = 'flex';
+  msgInput.style.display = 'none';
+  nameError.style.display = 'none';
+  actionBtn.textContent = 'Save';
+  nameInput.focus();
+}
+function setChatMode() {
+  nameInput.style.display = 'none';
+  msgInput.style.display = 'flex';
+  nameError.style.display = 'none';
+  actionBtn.textContent = 'Send';
+  msgInput.focus();
+}
+function enterExperiment() {
+  const v = nameInput.value.trim();
+  if (!v) { nameError.style.display='block'; nameError.textContent='please enter a name'; return; }
+  if (v.length < 2) { nameError.style.display='block'; nameError.textContent='at least 2 characters'; return; }
+  if (!/^[a-zA-Z0-9_\-. ]+$/.test(v)) { nameError.style.display='block'; nameError.textContent='letters, numbers, spaces only'; return; }
+  userName = v;
+  localStorage.setItem('btn_username', v);
+  setChatMode();
+  isCooldownActive().then(on => { theButton.disabled = on; });
+  chatMessages = loadChat();
+  renderChat(chatMessages);
+  addLocalMsg('system', `${userName} has joined the experiment.`, false);
+  refreshButtonState();
+}
+
+// ── BUTTON ACTIONS ────────────────────────────────────────
+actionBtn.addEventListener('click', () => { if (!userName) enterExperiment(); else sendChat(); });
+msgInput.addEventListener('focus', () => { if (!userName) setNameMode(); });
+msgInput.addEventListener('keydown', e => { if (e.key==='Enter') sendChat(); });
+nameInput.addEventListener('keydown', e => { if (e.key==='Enter') enterExperiment(); });
+
+function getChatCooldownMs() { return parseInt(localStorage.getItem('btn_chat_cooldown')||'8000',10); }
+
+function sendChat() {
+  if (!userName) { setNameMode(); return; }
+  const v = msgInput.value.trim();
+  if (!v) return;
+  const now = Date.now();
+  const cd = getChatCooldownMs();
+  if (cd > 0 && now - lastChatTime < cd) {
+    const remaining = Math.ceil((cd - (now - lastChatTime)) / 1000);
+    const div = document.createElement('div');
+    div.className = 'msg';
+    div.innerHTML = `<span class="text" style="color:#555">wait ${remaining}s before sending again</span>`;
+    chatLog.appendChild(div);
+    chatLog.scrollTop = chatLog.scrollHeight;
+    setTimeout(() => div.remove(), 2000);
+    return;
+  }
+  lastChatTime = now;
+  msgInput.value = '';
+  sendChatMessage(v);
+}
+
+async function pressSharedButton(name) {
+  const now = Date.now();
+  const msg = { name, text: 'pressed the button.', isPress: true, time: nowStr(), id: now + Math.random() };
+  setLastReset(now);
+  setLastPresser(name);
+  chatMessages = loadChat();
+  chatMessages.push(msg);
+  saveChat(chatMessages);
+  renderChat(chatMessages);
+
+  if (location.protocol === 'file:') return;
+  try {
+    const res = await fetch(API_PRESS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(msg)
+    });
+    if (res.ok) await syncSharedState();
+  } catch {}
+}
+
+// ── BUTTON PRESS ──────────────────────────────────────────
+theButton.addEventListener('click', async () => {
+  if (!isStarted()) return;
+  if (await isCooldownActive()) return;
+  const name = userName ? userName : 'Unknown';
+  await setCooldownActive();
+  timerEl.className = '';
+  expiredOverlay.style.display = 'none';
+  if (isStarted()) sidebar.style.display = 'flex';
+  theButton.classList.remove('flash');
+  void theButton.offsetWidth;
+  theButton.classList.add('flash');
+  await pressSharedButton(name);
+  updateTimer();
+  await refreshButtonState();
+});
+
+// ── PRESSER ───────────────────────────────────────────────
+function getLastPresser() { return localStorage.getItem(STORAGE_KEY_PRESSER) || ''; }
+function setLastPresser(name) {
+  localStorage.setItem(STORAGE_KEY_PRESSER, name);
+}
+
+// ── TIMER UPDATE ──────────────────────────────────────────
+function updateTimer() {
+  const s = computeSecondsLeft();
+  timerEl.textContent = fmt(s);
+  if (s === 0 && isStarted()) {
+    expiredOverlay.style.display = 'flex';
+    sidebar.style.display = 'none';
+    timerEl.className = '';
+  } else if (s <= 10 && s > 0) {
+    timerEl.className = 'blink';
+  } else {
+    timerEl.className = '';
+  }
+  const lp = getLastPresser();
+  lastPresserEl.textContent = lp ? `last pressed by ${lp}` : '';
+  updateAliveCounter();
+  updateCA();
+}
+
+// ── ALIVE COUNTER ─────────────────────────────────────────
+function updateAliveCounter() {
+  const startTs = parseInt(localStorage.getItem(STORAGE_KEY_START_TS)||'0',10);
+  if (!startTs || !isStarted()) { aliveCounterEl.innerHTML = ''; return; }
+  const s = computeSecondsLeft();
+  const refTime = s === 0 ? (startTs + RESET_SECONDS * 1000) : Date.now();
+  const totalSecs = Math.max(0, Math.floor((refTime - startTs) / 1000));
+  const days  = Math.floor(totalSecs / 86400);
+  const hours = Math.floor((totalSecs % 86400) / 3600);
+  const mins  = Math.floor((totalSecs % 3600) / 60);
+  const secs  = totalSecs % 60;
+  let parts = [];
+  if (days  > 0) parts.push(`<span>${days}</span>d`);
+  if (hours > 0 || days > 0) parts.push(`<span>${hours}</span>h`);
+  if (mins  > 0 || hours > 0 || days > 0) parts.push(`<span>${mins}</span>m`);
+  parts.push(`<span>${secs}</span>s`);
+  aliveCounterEl.innerHTML = s === 0
+    ? `the button lived for ${parts.join(' ')}`
+    : `the button is alive for ${parts.join(' ')}`;
+}
+
+// ── CA DISPLAY ────────────────────────────────────────────
+function updateCA() {
+  const ca = localStorage.getItem('btn_ca_address') || '';
+  if (ca) {
+    participantEl.innerHTML = 'CA: <span id="ca-val" style="cursor:pointer;text-decoration:underline;text-underline-offset:2px;transition:color 0.15s;">' + ca + '</span>';
+    const caVal = document.getElementById('ca-val');
+    caVal.onmouseenter = function(){ this.style.color='#ff6666'; };
+    caVal.onmouseleave = function(){ this.style.color=''; };
+    caVal.onclick = e => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(ca).then(() => {
+        caVal.textContent = 'copied!';
+        setTimeout(() => { caVal.textContent = ca; }, 1200);
+      }).catch(()=>{});
+    };
+  } else {
+    participantEl.innerHTML = 'CA: —';
+  }
+}
+
+// ── BUTTON STATE ──────────────────────────────────────────
+async function refreshButtonState() {
+  const on = await isCooldownActive();
+  if (on) {
+    theButton.disabled = true;
+    const ms = await getCooldownRemaining();
+    btnStatus.innerHTML = 'you can press the button again in <span>' + fmtCooldown(ms) + '</span>';
+  } else {
+    theButton.disabled = false;
+    btnStatus.innerHTML = 'you can press the button <span>once</span>';
+  }
+}
+
+// ── STARTED STATE ─────────────────────────────────────────
+function isStarted() { return localStorage.getItem(STORAGE_KEY_STARTED) === 'true'; }
+
+function checkStarted() {
+  if (!isStarted()) {
+    // Not started / reset — show "not started yet" overlay, hide expired
+    waitingOverlay.style.display = 'flex';
+    expiredOverlay.style.display = 'none';
+    sidebar.style.display = 'none';
+    theButton.disabled = true;
+  } else if (computeSecondsLeft() === 0) {
+    // Timer ran out — show "We failed" overlay
+    waitingOverlay.style.display = 'none';
+    expiredOverlay.style.display = 'flex';
+    sidebar.style.display = 'none';
+    theButton.disabled = true;
+  } else {
+    // Live and running
+    waitingOverlay.style.display = 'none';
+    expiredOverlay.style.display = 'none';
+    sidebar.style.display = 'flex';
+    isCooldownActive().then(on => { theButton.disabled = on; });
+  }
+}
+
+// ── POLL ─────────────────────────────────────────────────
+async function pollShared() {
+  await syncSharedState();
+  chatMessages = loadChat();
+  renderChat(chatMessages);
+  updateTimer();
+  refreshButtonState();
+  checkStarted();
+}
+
+// ── INIT ─────────────────────────────────────────────────
+(async function init() {
+  await syncSharedState();
+  if (!localStorage.getItem(STORAGE_KEY_RESET)) setLastReset(Date.now());
+
+  const savedName = localStorage.getItem('btn_username');
+  if (savedName) { userName = savedName; setChatMode(); }
+
+  chatMessages = loadChat();
+  renderChat(chatMessages);
+  updateCA();
+  updateTimer();
+  checkStarted();
+  refreshButtonState();
+
+  setInterval(updateTimer, 1000);
+  setInterval(refreshButtonState, 1000);
+  setInterval(pollShared, 1000);
+})();
+</script>
+</body>
+</html>
