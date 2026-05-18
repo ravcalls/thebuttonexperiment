@@ -27,7 +27,8 @@ body {
   background: var(--bg);
   font-family: var(--font-mono);
   color: var(--text);
-  height: 100vh;
+  min-height: 100vh;
+  min-height: 100dvh;
   overflow: hidden;
 }
 
@@ -35,6 +36,7 @@ body {
   display: flex;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   background: var(--bg);
   overflow: hidden;
 }
@@ -76,7 +78,6 @@ body {
   margin-bottom: 1px;
 }
 .msg .name  { color: #888; font-size: 9.5px; }
-.msg .time  { color: #555; font-size: 8.5px; white-space: nowrap; }
 .msg .text  { color: #999; word-break: break-word; }
 
 .msg.press-msg {
@@ -345,6 +346,187 @@ body {
   100% { box-shadow: 0 0 40px #CA242488, 0 0 80px #CA242433; }
 }
 #the-button.flash { animation: pressFlash 0.5s ease-out; }
+
+@media (max-width: 760px) {
+  body {
+    overflow: hidden;
+  }
+
+  #app {
+    flex-direction: column-reverse;
+  }
+
+  #main {
+    flex: 1 1 auto;
+    min-height: 58dvh;
+    padding: 86px 18px 92px;
+    justify-content: center;
+  }
+
+  #sidebar {
+    flex: 0 0 42dvh;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  #chat-log {
+    padding: 10px 10px 5px;
+  }
+
+  .msg {
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+
+  .msg .name {
+    font-size: 10px;
+  }
+
+  .msg.press-msg {
+    margin: 6px 2px;
+    padding: 9px 12px;
+  }
+
+  #input-area {
+    padding: 9px 10px calc(9px + env(safe-area-inset-bottom));
+  }
+
+  #name-input,
+  #msg-input {
+    min-width: 0;
+    font-size: 16px;
+    padding: 10px 11px;
+  }
+
+  #action-btn {
+    flex: 0 0 auto;
+    font-size: 13px;
+    padding: 10px 14px;
+  }
+
+  #x-link {
+    top: calc(12px + env(safe-area-inset-top));
+    right: 14px;
+  }
+
+  #x-link svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  #title {
+    top: calc(18px + env(safe-area-inset-top));
+    width: min(82vw, 420px);
+    font-size: 25px;
+    line-height: 1.08;
+    letter-spacing: 1.4px;
+    text-align: center;
+  }
+
+  #participant-count {
+    top: calc(76px + env(safe-area-inset-top));
+    width: min(86vw, 460px);
+    padding: 0 10px;
+    font-size: 10px;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  #timer-label {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+
+  #timer {
+    font-size: clamp(54px, 18vw, 84px);
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+  }
+
+  #the-button {
+    width: clamp(132px, 42vw, 178px);
+    height: clamp(132px, 42vw, 178px);
+    box-shadow: 0 0 34px #CA242488, 0 0 66px #CA242433;
+  }
+
+  #btn-status {
+    top: calc(100% + 20px);
+    width: min(88vw, 340px);
+    white-space: normal;
+    font-size: 10px;
+  }
+
+  #last-presser,
+  #alive-counter,
+  #footer-note {
+    width: min(90vw, 420px);
+    padding: 0 12px;
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  #last-presser {
+    bottom: 56px;
+  }
+
+  #alive-counter {
+    bottom: 36px;
+  }
+
+  #footer-note {
+    bottom: 12px;
+    font-size: 10px;
+  }
+
+  #waiting-overlay,
+  #expired-overlay {
+    padding: 24px;
+    text-align: center;
+  }
+
+  #waiting-overlay h2,
+  #expired-overlay h2 {
+    max-width: 88vw;
+    font-size: 24px;
+    line-height: 1.12;
+  }
+}
+
+@media (max-width: 420px) {
+  #main {
+    min-height: 56dvh;
+    padding-top: 84px;
+    padding-bottom: 86px;
+  }
+
+  #sidebar {
+    flex-basis: 44dvh;
+  }
+
+  #title {
+    font-size: 21px;
+  }
+
+  #participant-count {
+    top: calc(68px + env(safe-area-inset-top));
+  }
+
+  #timer {
+    margin-bottom: 20px;
+  }
+
+  #last-presser {
+    bottom: 54px;
+  }
+
+  #alive-counter {
+    bottom: 34px;
+  }
+}
 </style>
 </head>
 <body>
@@ -520,13 +702,6 @@ const sidebar        = document.getElementById('sidebar');
 
 // ── HELPERS ──────────────────────────────────────────────
 function fmt(s) { return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
-function nowStr() {
-  const d = new Date();
-  let h = d.getHours(), m = d.getMinutes();
-  const ap = h >= 12 ? 'PM' : 'AM';
-  h = h % 12 || 12;
-  return h + ':' + String(m).padStart(2,'0') + ' ' + ap;
-}
 function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // ── TIMER ────────────────────────────────────────────────
@@ -579,7 +754,7 @@ function renderChat(msgs) {
       div.innerHTML = `<span class="text">${esc(m.name)} pressed the button.</span>`;
     } else {
       div.innerHTML =
-        `<div class="row-top"><span class="name">${esc(m.name)}</span><span class="time">${m.time}</span></div>` +
+        `<div class="row-top"><span class="name">${esc(m.name)}</span></div>` +
         `<span class="text">${esc(m.text)}</span>`;
     }
     chatLog.appendChild(div);
@@ -589,7 +764,7 @@ function renderChat(msgs) {
 
 function addLocalMsg(name, text, isPress) {
   chatMessages = loadChat();
-  const msg = { name, text, isPress, time: nowStr(), id: Date.now() + Math.random() };
+  const msg = { name, text, isPress, id: Date.now() + Math.random() };
   chatMessages.push(msg);
   renderChat(chatMessages);
   pushSharedMessage(msg);
@@ -672,7 +847,7 @@ function sendChat() {
 
 async function pressSharedButton(name) {
   const now = Date.now();
-  const msg = { name, text: 'pressed the button.', isPress: true, time: nowStr(), id: now + Math.random() };
+  const msg = { name, text: 'pressed the button.', isPress: true, id: now + Math.random() };
   setLastReset(now);
   setLastPresser(name);
   chatMessages = loadChat();

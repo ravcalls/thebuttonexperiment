@@ -152,7 +152,6 @@ const server = http.createServer(async (req, res) => {
         name,
         text: 'pressed the button.',
         isPress: true,
-        time: String(body.time || ''),
         id: body.id || now + Math.random()
       };
       const msgs = JSON.parse(state.btn_chat_log || '[]');
@@ -179,7 +178,6 @@ const server = http.createServer(async (req, res) => {
         name: String(msg.name || 'Unknown').slice(0, 40),
         text: String(msg.text || '').slice(0, 160),
         isPress: Boolean(msg.isPress),
-        time: String(msg.time || ''),
         id: msg.id || Date.now() + Math.random()
       });
       state = { ...state, btn_chat_log: JSON.stringify(msgs.slice(-80)) };
